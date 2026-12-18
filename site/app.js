@@ -20,7 +20,7 @@
   const CAT_COLOR = { hanging: "#c8102e", allowed_tactic: "#e0592a", missed_tactic: "#f0a202", opening: "#2a6f97", strategy: "#5c7a8a", endgame: "#7b5ea7" };
 
   // ---------- start page ----------
-  const PANES = ["overview", "puzzles", "progress", "games"];
+  const PANES = ["overview", "dynamics", "puzzles", "progress", "games"];
   const hashPane = location.hash.slice(1);
   let view = "start";
   if (hashPane === "report" || PANES.includes(hashPane)) { const L = lastRun(); if (L && L.reports) { useReports(L.reports, true); view = "report"; } }
@@ -120,7 +120,7 @@
     const s = R.summary;
     const from = fmtDate(s.from), to = fmtDate(s.to);
     const tabs = Object.keys(RS).map(k => `<button class="${k === tcKey ? "on" : ""}" data-tck="${k}">${esc((s => s.charAt(0).toUpperCase() + s.slice(1))(k === "all" ? (isLive ? t.live.allTc : t.allTc) : t.tc[k]))} <span class="muted small">${RS[k].summary.games}</span></button>`).join("");
-    const nav = `<nav class="rnav" role="tablist">${PANES.filter(p => !(isLive && p === "progress")).map(p => `<button role="tab" aria-selected="${p === pane}" class="${p === pane ? "on" : ""}" data-pane="${p}">${esc(t.nav[p])}</button>`).join("")}</nav>`;
+    const nav = `<nav class="rnav" role="tablist">${PANES.filter(p => !(isLive && p === "progress") && !(p === "dynamics" && !R.dyn)).map(p => `<button role="tab" aria-selected="${p === pane}" class="${p === pane ? "on" : ""}" data-pane="${p}">${esc(t.nav[p])}</button>`).join("")}</nav>`;
     const top = topbar(true) + `<div class="seg tcseg" role="group">${tabs}</div>` + nav;
     if (pane !== "overview") return top;
     return top + `
@@ -194,6 +194,95 @@
     return `<section class="card"><h2>${esc(t.colour)}</h2><div class="cols">${card("w", t.white)}${card("b", t.black)}</div>
       <h3 class="h3gap">${esc(t.openings)}</h3>
       <table class="tbl"><thead><tr><th>${esc(t.opening)}</th><th>${esc(t.gamesCol)}</th><th>${esc(t.score)}</th><th>${esc(t.afterOpening)}</th></tr></thead><tbody>${ops}</tbody></table></section>`;
+  }
+
+
+  // ---------- dynamics: patterns over the games ----------
+  const ME_C = "var(--red)", OP_C = "var(--gold)";
+  function dbar(label, sub, vals, max) {
+    return `<div class="bar-row"><div class="bar-label"><span>${esc(label)}</span><b>${vals.map(v => esc(v.txt)).join(" · ")}</b></div>
+      ${vals.map(v => `<div class="bar"><i style="width:${Math.max(1, 100 * (v.v || 0) / (max || 1)).toFixed(1)}%;background:${v.c}"></i></div>`).join("")}
+      ${sub ? `<div class="muted small">${esc(sub)}</div>` : ""}</div>`;
+  }
+  const dleg = () => `<div class="legend"><span><i class="dot" style="background:${ME_C}"></i>${esc(t.dyn.me)}</span><span><i class="dot" style="background:${OP_C}"></i>${esc(t.dyn.opp)}</span></div>`;
+  const nsub = (n, f) => f(n) + (n < 15 ? ", " + t.dyn.small : "");
+  function clockSvg(d) {
+    const rows = d.clock, W = 340, H = 190, pl = 34, pr = 12, pt = 10, pb = 30;
+    const hi = d.unit === "s" ? d.base : 100;
+    const X = i => pl + (W - pl - pr) * i / Math.max(rows.length - 1, 1), Y = v => pt + (H - pt - pb) * (1 - v / hi);
+    const ticks = [0, hi / 2, hi].map(v => Math.round(v));
+    let s = `<svg class="dchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t.dyn.clockT)}">`;
+    for (const v of ticks) s += `<line x1="${pl}" x2="${W - pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${pl - 4}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
+    rows.forEach((r, i) => { s += `<text x="${X(i)}" y="${H - 12}" text-anchor="middle">${r.move}</text>`; });
+    s += `<text x="${W - pr}" y="${H - 1}" text-anchor="end">${esc(t.dyn.clockX)}</text>`;
+    for (const [k, c] of [["opp", OP_C], ["me", ME_C]]) {
+      const pts = rows.map((r, i) => `${X(i).toFixed(1)},${Y(r[k]).toFixed(1)}`).join(" ");
+      s += `<polyline fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round" points="${pts}"/>`;
+      rows.forEach((r, i) => { s += `<circle cx="${X(i).toFixed(1)}" cy="${Y(r[k]).toFixed(1)}" r="3" fill="${c}"><title>${esc((k === "me" ? t.dyn.me : t.dyn.opp) + ", " + t.dyn.clockX + " " + r.move + ": " + r[k])}</title></circle>`; });
+    }
+    return s + "</svg>";
+  }
+  function dynamicsSec() {
+    const d = R.dyn, D = t.dyn, out = [];
+    out.push(`<section class="card"><h2>${esc(D.title)}</h2><p class="muted">${esc(D.lead)}</p>${d.games < 50 ? `<p class="small warn">${esc(D.few(d.games))}</p>` : ""}</section>`);
+    // 1. clock
+    if (d.clock && d.clock.length >= 3) {
+      const ref = d.clock.find(r => r.move === 20) || d.clock[d.clock.length - 1];
+      const lim = d.unit === "s" ? Math.round(Math.max(10, d.base * 0.1)) + " " + D.sec : "10%";
+      out.push(`<section class="card"><h2>${esc(D.clockT)}</h2><p class="muted small">${esc(D.clockY(d.unit))}</p>${dleg()}${clockSvg(d)}
+        <p>${esc(D.clockSay(ref.move, ref.me, ref.opp, d.unit))}</p><p class="muted small">${esc(D.trouble(lim, d.trouble.me, d.trouble.opp, d.trouble.games))}</p></section>`);
+    } else out.push(`<section class="card"><h2>${esc(D.clockT)}</h2><p class="muted">${esc(D.noClock)}</p></section>`);
+    // 2. flag
+    const f = d.flag;
+    if (f.lost) {
+      const parts = [["winning", "var(--ok)"], ["equal", "var(--muted)"], ["losing", "var(--red)"]].filter(([k]) => f[k]);
+      const stack = `<div class="dstack">${parts.map(([k, c]) => `<i style="flex:${f[k]};background:${c}" title="${esc(D[k] + ": " + f[k])}">${f[k]}</i>`).join("")}</div>`;
+      const leg = `<div class="legend">${parts.map(([k, c]) => `<span><i class="dot" style="background:${c}"></i>${esc(D[k])}</span>`).join("")}</div>`;
+      const would = Math.round(100 * (f.wins + f.winning + f.draws / 2) / d.games);
+      out.push(`<section class="card"><h2>${esc(D.flagT)}</h2>${stack}${leg}
+        ${f.winning ? `<p>${esc(D.flagSay(f.winning, f.lost))} ${esc(D.flagWould(d.score, would))}</p>` : ""}
+        <p class="muted small">${esc(D.flagWon(f.won))}</p></section>`);
+    } else out.push(`<section class="card"><h2>${esc(D.flagT)}</h2><p class="muted">${esc(D.flagNone)}</p></section>`);
+    // 3. blunders by move number
+    if (d.moves.length) {
+      const max = Math.max(...d.moves.flatMap(r => [r.me, r.opp]), 1);
+      const top = d.moves.slice().sort((a, b) => b.me - a.me)[0];
+      out.push(`<section class="card"><h2>${esc(D.movesT)}</h2><p class="muted small">${esc(D.movesSub)}</p>${dleg()}
+        ${d.moves.map(r => dbar(D.movesLab(r.b), D.moves(r.n), [{ v: r.me, c: ME_C, txt: r.me + "%" }, { v: r.opp, c: OP_C, txt: r.opp + "%" }], max)).join("")}
+        <p class="h3gap">${esc(D.movesSay(top.b, top.me, top.opp))}</p></section>`);
+    }
+    // 4. blunder after blunder
+    const c = d.cascade;
+    if (c.n_after >= 20) {
+      const max = Math.max(c.base, c.after, 1);
+      out.push(`<section class="card"><h2>${esc(D.casT)}</h2>
+        ${dbar(D.casBase, D.moves(c.n), [{ v: c.base, c: ME_C, txt: c.base + "%" }], max)}
+        ${dbar(D.casAfter, D.moves(c.n_after), [{ v: c.after, c: "var(--red)", txt: c.after + "%" }], max)}
+        <p class="h3gap">${esc(c.after >= c.base * 1.3 ? D.casSay(c.after, c.base) : D.casSay2(c.after, c.base))}</p></section>`);
+    }
+    // 5. pieces and what the reply takes
+    if (d.pieces.length >= 2) {
+      const ps = d.pieces.slice().sort((a, b) => b.rate - a.rate), max = Math.max(...ps.map(r => r.rate), 1);
+      const tk = Object.entries(d.took).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]), tmax = Math.max(...tk.map(x => x[1]), 1);
+      out.push(`<section class="card"><h2>${esc(D.pieceT)}</h2><p class="muted small">${esc(D.pieceSub)}</p>
+        ${ps.map(r => dbar(D.pieces[r.p], D.moves(r.n), [{ v: r.rate, c: ME_C, txt: r.rate + "%" }], max)).join("")}
+        <p class="h3gap">${esc(D.pieceSay(D.pieces[ps[0].p], ps[0].rate, D.pieces[ps[ps.length - 1].p], ps[ps.length - 1].rate))}</p>
+        ${tk.length ? `<h3 class="h3gap">${esc(D.tookT)}</h3>${tk.map(([k, v]) => dbar(k === "none" ? D.tookNone : D.pieces[k], "", [{ v, c: "var(--muted)", txt: D.times(v) }], tmax)).join("")}` : ""}</section>`);
+    }
+    // 6. results after wins and losses, by game in a row
+    const A = d.after;
+    if (A.win.n + A.loss.n >= 10) {
+      const rows = ["win", "loss", "win2", "loss2"].filter(k => A[k].n > 0);
+      const sess = d.session.filter(r => r.n > 0);
+      const sc = v => (v >= 50 ? "var(--ok)" : "var(--red)");
+      out.push(`<section class="card"><h2>${esc(D.afterT)}</h2>
+        ${rows.map(k => dbar(D.after[k], nsub(A[k].n, D.games), [{ v: A[k].score, c: sc(A[k].score), txt: A[k].score + "%" }], 100)).join("")}
+        ${A.win.n && A.loss.n ? `<p class="h3gap">${esc(D.afterSay(A.loss.score, A.win.score))}</p>` : ""}
+        ${sess.length >= 2 ? `<h3 class="h3gap">${esc(D.sessT)}</h3><p class="muted small">${esc(D.sessSub)}</p>
+        ${sess.map(r => dbar(D.sessLab(r.b), nsub(r.n, D.games), [{ v: r.score, c: sc(r.score), txt: r.score + "%" }], 100)).join("")}` : ""}</section>`);
+    }
+    out.push(`<p class="muted small">${esc(D.note)}</p>`);
+    return out.join("");
   }
 
   // ---------- exercises ----------
@@ -540,8 +629,9 @@
     if (view === "run" && runState) { $("#app").innerHTML = runView(); return; }
     if (view !== "start" && !R) view = "start";
     if (isLive && pane === "progress") pane = "overview";
+    if (R && pane === "dynamics" && !R.dyn) pane = "overview";
     if (view === "start") { $("#app").innerHTML = start(); return; }
-    const body = pane === "puzzles" ? exercises() : pane === "progress" ? progress() : pane === "games" ? games()
+    const body = pane === "dynamics" ? dynamicsSec() : pane === "puzzles" ? exercises() : pane === "progress" ? progress() : pane === "games" ? games()
       : strengthsSec() + costs() + potentialSec() + plan() + tactics() + time() + colour() + compare();
     $("#app").innerHTML = header() + body + footer();
   }

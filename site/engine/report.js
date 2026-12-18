@@ -4,6 +4,7 @@
 // by type and tactic motif, strengths measured against the same opponents.
 import { Pos, opp, sqIdx } from "./board.js";
 import { motifOfLine } from "./motifs.js";
+import { dynamics } from "./dynamics.js";
 
 export const INACC = 5, MISTAKE = 10, BLUNDER = 15;
 const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
@@ -345,6 +346,7 @@ export function build(player, items, meta) {
   const st = strengths(player, items);
   rep.strengths = strengthItems(st, rep);
   rep.potential = potential(rep);
+  try { rep.dyn = dynamics(player, items); } catch (e) { rep.dyn = null; }
   return rep;
 }
 

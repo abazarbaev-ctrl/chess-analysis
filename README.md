@@ -7,6 +7,7 @@ No server code: `site/` is a static site.
 - `site/engine/fetch.js`: games from the Chess.com and Lichess public APIs (one request at a time)
 - `site/engine/analyse.js`: two-pass Stockfish analysis in a pool of Web Workers
 - `site/engine/report.js`, `motifs.js`, `board.js`: the report rules (Lichess win% model, mistake types, tactic motifs, strengths)
+- `site/engine/dynamics.js`: the Patterns tab (clock against the opponent, time losses by position, blunders by move number and by piece, blunder after blunder, score after wins and losses), computed from the same analysed games; texts in `site/i18n-dyn.js`
 - `site/engine/live.js`: runs the whole pipeline, caches evaluations in localStorage
 - `site/app.js`, `i18n.js`, `i18n-live.js`, `style.css`: the interface
 - `site/demo-data.js`: a sample report, loaded only when someone opens the sample

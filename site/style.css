@@ -182,3 +182,11 @@ select.inp{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 5
 .lvl-card .lvl-v { margin: 6px 0; }
 .lvl-card p { margin: 6px 0; }
 .mv-lvl { background: #2563c9; color: #fff; }
+
+/* dynamics tab */
+.dchart{display:block;width:100%;height:auto;margin:var(--s2) 0}
+.dchart text{fill:var(--muted);font-size:11px}
+.dstack{display:flex;height:28px;gap:2px;border-radius:var(--r-ctl);overflow:hidden;margin:var(--s2) 0}
+.dstack i{display:flex;align-items:center;justify-content:center;color:#fff;font-style:normal;font-size:var(--f-sm);font-weight:700;min-width:18px}
+.rnav{overflow-x:auto;scrollbar-width:none}.rnav::-webkit-scrollbar{display:none}
+.rnav button{flex:1 0 auto;white-space:nowrap}
