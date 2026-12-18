@@ -54,6 +54,19 @@ function loose(b, sq, owner) {
   return Math.min(...att.map(a => VAL[b.pieceAt(a).t])) < VAL[p.t];
 }
 
+// The moving piece of `uci` in `pos`, in words-friendly form: { mp: type, mf: from, mt: to }.
+function mi(pos, uci) {
+  const p = uci && pos.pieceAt(sqIdx(uci.slice(0, 2)));
+  return p ? { mp: p.t, mf: uci.slice(0, 2), mt: uci.slice(2, 4) } : null;
+}
+// Cheapest piece of `by` attacking sq: { apc, asq }.
+function attacker(pos, sq, by) {
+  const a = pos.attackers(by, sq);
+  if (!a.length) return null;
+  a.sort((x, y) => VAL[pos.pieceAt(x).t] - VAL[pos.pieceAt(y).t]);
+  return { apc: pos.pieceAt(a[0]).t, asq: sqName(a[0]) };
+}
+
 const isCapture = (b, uci) => !!b.pieceAt(sqIdx(uci.slice(2, 4))) && b.isCapture(uci);
 const isEp = (b, uci) => b.isCapture(uci) && !b.pieceAt(sqIdx(uci.slice(2, 4)));
 
@@ -123,11 +136,11 @@ function threat(bAfter, side) {
   let best = null;
   for (const [mv, m] of b.legal()) {
     const c = posAfter(b, mv);
-    if (c.isCheckmate()) return { k: "threat_mate", by: m.san };
+    if (c.isCheckmate()) return { k: "threat_mate", by: m.san, bm: mi(b, mv) };
     if (isCapture(b, mv)) {
       const victim = b.pieceAt(sqIdx(mv.slice(2, 4)));
       if (victim.t !== "p" && loose(b, sqIdx(mv.slice(2, 4)), opp(side))) {
-        if (!best || VAL[victim.t] > best[0]) best = [VAL[victim.t], { k: "threat", pc: victim.t, sq: mv.slice(2, 4) }];
+        if (!best || VAL[victim.t] > best[0]) best = [VAL[victim.t], { k: "threat", pc: victim.t, sq: mv.slice(2, 4), ...mi(b, mv) }];
       }
     }
   }
@@ -145,15 +158,16 @@ export function explain(e) {
   const reply = parse(b1.fen(), e.reply_line);
   const best = parse(e.fen, e.best_line);
   const bad = [], good = [];
+  const rm = reply.length ? mi(b1, reply[0]) : null; // the opponent's answer, in words
 
   // ---- why the game move was a mistake
   let threatMove = null;
   const [gainOpp, mateAt] = reply.length ? run(b1, reply, opp(side)) : [0, null];
   if (mateAt) {
-    bad.push({ k: "mate_allowed", n: Math.floor((mateAt + 1) / 2), by: e.reply_line[0] });
+    bad.push({ k: "mate_allowed", n: Math.floor((mateAt + 1) / 2), by: e.reply_line[0], bm: rm });
     threatMove = reply[0];
   } else if ((e.wp_after ?? 50) <= 3 && (e.tags || []).includes("mate")) {
-    bad.push({ k: "mate_attack", by: reply.length ? e.reply_line[0] : null });
+    bad.push({ k: "mate_attack", by: reply.length ? e.reply_line[0] : null, bm: rm });
     threatMove = reply.length ? reply[0] : null;
   }
   if (reply.length && !bad.length) {
@@ -165,7 +179,7 @@ export function explain(e) {
       if (r.slice(2, 4) === played.slice(2, 4)) k = "moved_into";
       else if (was && was.t === victim.t && was.c === victim.c && loose(b0, rto, side)) k = "still_loose";
       else k = "left_loose";
-      bad.push({ k, pc: victim.t, sq: r.slice(2, 4), by: e.reply_line[0], def: b1.attackers(side, rto).length > 0 });
+      bad.push({ k, pc: victim.t, sq: r.slice(2, 4), by: e.reply_line[0], bm: rm, def: b1.attackers(side, rto).length > 0 });
       threatMove = r;
     } else {
       for (const k of [0, 2]) {
@@ -175,7 +189,7 @@ export function explain(e) {
         const d = detail(bb, reply[k]);
         if (d && d.t !== "mate") {
           const { t, ...rest } = d;
-          bad.push({ ...rest, k: "opp_" + t, by: bb.san(reply[k]), late: k > 0 });
+          bad.push({ ...rest, k: "opp_" + t, by: bb.san(reply[k]), bm: mi(bb, reply[k]), late: k > 0 });
           threatMove = reply[0];
           break;
         }
@@ -192,9 +206,9 @@ export function explain(e) {
   }
   if (!bad.length) {
     if (kingShield(b0, played, side)) bad.push({ k: "king_shield" });
-    if (reply.length && b1.givesCheck(reply[0])) bad.push({ k: "opp_check", by: e.reply_line[0] });
+    if (reply.length && b1.givesCheck(reply[0])) bad.push({ k: "opp_check", by: e.reply_line[0], bm: rm });
     else if (e.cat === "missed_tactic" && best.length) bad.push({ k: "missed_chance" });
-    if (!bad.length) bad.push({ k: "positional", by: reply.length ? e.reply_line[0] : null });
+    if (!bad.length) bad.push({ k: "positional", by: reply.length ? e.reply_line[0] : null, bm: rm });
   }
 
   // ---- why the best move is better
@@ -207,20 +221,25 @@ export function explain(e) {
       if (d && d.t !== "mate") { const { t, ...rest } = d; good.push({ ...rest, k: t }); }
       const cap = isCapture(b0, bm) && !isEp(b0, bm) ? b0.pieceAt(sqIdx(bm.slice(2, 4))) : null;
       if (cap && gainMe >= 1) {
-        const w = { k: "wins", pc: cap.t, sq: bm.slice(2, 4) };
+        const w = { k: "wins", pc: cap.t, sq: bm.slice(2, 4), ...mi(b0, bm) };
         const big = (cap.t === "r" || cap.t === "q") && !(good.length && ["fork", "double_check"].includes(good[0].k));
         if (big) good.unshift(w); else good.push(w);
       } else if (gainMe >= 2) good.push({ k: "wins_mat", n: gainMe });
       const fromSq = sqIdx(bm.slice(0, 2)), toSq = sqIdx(bm.slice(2, 4));
       const bb = posAfter(b0, bm);
       if (good.length < 2 && loose(b0, fromSq, side) && b0.pieceAt(fromSq).t !== "p" && !loose(bb, toSq, side))
-        good.push({ k: "saves", pc: b0.pieceAt(fromSq).t, sq: bm.slice(0, 2) });
+      {
+        const at = attacker(b0, fromSq, opp(side)) || {};
+        const w = good.find(f => f.k === "wins" && f.sq === at.asq);
+        if (w) w.att = true; // the move takes the very piece that attacked it
+        else good.push({ k: "saves", pc: b0.pieceAt(fromSq).t, sq: bm.slice(0, 2), to: bm.slice(2, 4), ...at, took: at.asq === bm.slice(2, 4) });
+      }
       if (good.length < 2 && threatMove != null && bad.length && !["positional", "missed_chance", "moved_into"].includes(bad[0].k)) {
         const ok = bb.has(threatMove);
         const still = ok && (run(bb, [threatMove], opp(side))[0] >= 2 || posAfter(bb, threatMove).isCheckmate()
           || (["moved_into", "left_loose", "still_loose"].includes(bad[0].k) && isCapture(bb, threatMove)
             && loose(bb, sqIdx(threatMove.slice(2, 4)), side)));
-        if (!still) good.push({ k: "prevents", by: e.reply_line[0] });
+        if (!still) good.push({ k: "prevents", by: e.reply_line[0], bm: rm });
       }
       if (good.length < 2 && !good.some(f => ["fork", "pin", "skewer", "discovered", "double_check"].includes(f.k))) {
         const t = threat(bb, side);

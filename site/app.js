@@ -303,14 +303,15 @@
     const key = e.fen + "|" + e.played_uci;
     let x = WHY.get(key);
     if (x === undefined) {
-      try { x = e.why || window.KFA_EXPLAIN(e); } catch (_) { x = null; }
+      try { x = window.KFA_EXPLAIN(e); } catch (_) { x = null; }
       WHY.set(key, x);
     }
     if (!x) return "";
-    const say = (map, list) => list.map(f => { try { return map[f.k] ? map[f.k](f) + (f.chk ? " " + W.check : "") : ""; } catch (_) { return ""; } }).filter(Boolean).join(" ");
+    const say = (map, list) => list.map(f => { try { return map[f.k] ? map[f.k](f) + (f.chk ? " " + W.check : "") : ""; } catch (_) { return ""; } }).filter(Boolean);
     const g = say(W.g, x.good || []), b = say(W.b, x.bad || []);
-    return (g ? `<div class="why good"><h4>${esc(W.good(e.best))}</h4><p>${esc(g)}</p></div>` : "")
-      + (b ? `<div class="why bad"><h4>${esc(W.bad(e.played))}</h4><p>${esc(b)}</p></div>` : "");
+    const block = (cls, mv, head, items) => items.length ? `<div class="why"><div class="why-hd"><span class="mv ${cls}">${esc(mv)}</span><span class="why-lbl">${esc(head)}</span></div><ol>${items.map(s => `<li>${esc(s)}</li>`).join("")}</ol></div>` : "";
+    const out = block("mv-good", e.best, W.goodHead, g) + block("mv-bad", e.played, W.badHead, b);
+    return out ? `<div class="whys">${out}</div>` : "";
   }
   function exercises() {
     const list = exList();
