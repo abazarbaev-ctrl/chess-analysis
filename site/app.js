@@ -120,7 +120,7 @@
     const s = R.summary;
     const from = fmtDate(s.from), to = fmtDate(s.to);
     const tabs = Object.keys(RS).map(k => `<button class="${k === tcKey ? "on" : ""}" data-tck="${k}">${esc((s => s.charAt(0).toUpperCase() + s.slice(1))(k === "all" ? (isLive ? t.live.allTc : t.allTc) : t.tc[k]))} <span class="muted small">${RS[k].summary.games}</span></button>`).join("");
-    const nav = `<nav class="rnav" role="tablist">${PANES.map(p => `<button role="tab" aria-selected="${p === pane}" class="${p === pane ? "on" : ""}" data-pane="${p}">${esc(t.nav[p])}</button>`).join("")}</nav>`;
+    const nav = `<nav class="rnav" role="tablist">${PANES.filter(p => !(isLive && p === "progress")).map(p => `<button role="tab" aria-selected="${p === pane}" class="${p === pane ? "on" : ""}" data-pane="${p}">${esc(t.nav[p])}</button>`).join("")}</nav>`;
     const top = topbar(true) + `<div class="seg tcseg" role="group">${tabs}</div>` + nav;
     if (pane !== "overview") return top;
     return top + `
@@ -367,6 +367,7 @@
     document.documentElement.lang = lang;
     if (view === "run" && runState) { $("#app").innerHTML = runView(); return; }
     if (view !== "start" && !R) view = "start";
+    if (isLive && pane === "progress") pane = "overview";
     if (view === "start") { $("#app").innerHTML = start(); return; }
     const body = pane === "puzzles" ? exercises() : pane === "progress" ? progress() : pane === "games" ? games()
       : strengthsSec() + costs() + potentialSec() + plan() + tactics() + time() + colour() + compare();
