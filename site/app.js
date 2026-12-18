@@ -237,16 +237,19 @@
     if (sel) hl[sel] = "sel";
     if (step) { hl[step.from] = "last"; hl[step.to] = "last"; }
     else if ((reveal || solved) && (!anim || anim.line === "best")) { hl[e.best_uci.slice(0, 2)] = "best"; hl[e.best_uci.slice(2, 4)] = "best"; }
+    // Squares first, then pieces, with the piece that just moved last, so a sliding piece passes over the board.
+    const pcs = [], top = [];
     let s = `<svg viewBox="0 0 320 320" class="board" role="img" aria-label="${esc(t.yourMove(e.color))}">`;
     for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
       const file = flip ? 7 - f : f, rank = flip ? r + 1 : 8 - r;
       const sq = "abcdefgh"[file] + rank, dark = (file + rank) % 2 === 1;
       const x = f * 40, y = r * 40;
       s += `<rect x="${x}" y="${y}" width="40" height="40" class="sqr ${dark ? "dk" : "lt"} ${hl[sq] || ""}" data-sq="${sq}"/>`;
-      if (pos[sq]) { const white = pos[sq] === pos[sq].toUpperCase(); s += `<text x="${x + 20}" y="${y + 31}" class="pc ${white ? "pw" : "pb"}" data-sq="${sq}">${GLYPH[pos[sq]]}&#xFE0E;</text>`; }
+      if (pos[sq]) { const white = pos[sq] === pos[sq].toUpperCase(); (step && (sq === step.to || (step.rook && sq === step.rook[1])) ? top : pcs).push(`<text x="${x + 20}" y="${y + 31}" class="pc ${white ? "pw" : "pb"}" data-sq="${sq}">${GLYPH[pos[sq]]}&#xFE0E;</text>`); }
       if (f === 0) s += `<text x="${x + 2}" y="${y + 10}" class="coord ${dark ? "on-dk" : "on-lt"}">${rank}</text>`;
       if (r === 7) s += `<text x="${x + 34}" y="${y + 38}" class="coord ${dark ? "on-dk" : "on-lt"}">${"abcdefgh"[file]}</text>`;
     }
+    s += pcs.join("") + top.join("");
     if ((reveal || solved) && !step && (!anim || anim.line === "best")) {
       const c = sq => { const fi = "abcdefgh".indexOf(sq[0]), ra = +sq[1]; const f = flip ? 7 - fi : fi, r = flip ? ra - 1 : 8 - ra; return [f * 40 + 20, r * 40 + 20]; };
       const [x1, y1] = c(e.best_uci.slice(0, 2)), [x2, y2] = c(e.best_uci.slice(2, 4));
