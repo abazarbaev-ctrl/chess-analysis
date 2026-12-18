@@ -14,7 +14,7 @@
   let t = TT[lang] || TT.ru;
   const $ = (s, el) => (el || document).querySelector(s);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const fmtDate = iso => { if (!iso) return ""; const d = new Date(iso); return d.toLocaleDateString(lang === "en" ? "en-GB" : "ru-RU", { day: "numeric", month: "short", timeZone: "Asia/Bishkek" }); };
+  const fmtDate = iso => { if (!iso) return ""; const d = new Date(iso); const o = { day: "numeric", month: "short", timeZone: "Asia/Bishkek" }; if (d.getFullYear() !== new Date().getFullYear()) o.year = "numeric"; return d.toLocaleDateString(lang === "en" ? "en-GB" : "ru-RU", o); };
   const r1 = x => Math.round(x * 10) / 10;
   const CAT_ORDER = ["hanging", "allowed_tactic", "missed_tactic", "opening", "strategy", "endgame"];
   const CAT_COLOR = { hanging: "#c8102e", allowed_tactic: "#e0592a", missed_tactic: "#f0a202", opening: "#2a6f97", strategy: "#5c7a8a", endgame: "#7b5ea7" };
