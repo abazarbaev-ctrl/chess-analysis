@@ -199,7 +199,8 @@
   // ---------- exercises ----------
   let exFilter = "all", exIdx = 0, sel = null, solved = false, msg = "", reveal = false;
   const exList = () => R.exercises.filter(e => exFilter === "all" || e.cat === exFilter || (exFilter.startsWith("m:") && e.motif === exFilter.slice(2)));
-  const GLYPH = { K: "♔", Q: "♕", R: "♖", B: "♗", N: "♘", P: "♙", k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
+  // Solid glyphs for both sides: white pieces get a white fill and a dark outline, so they stay clear on light squares.
+  const GLYPH = { K: "♚", Q: "♛", R: "♜", B: "♝", N: "♞", P: "♟", k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
   function parseFen(fen) {
     const rows = fen.split(" ")[0].split("/"); const b = {};
     rows.forEach((row, r) => { let f = 0; for (const ch of row) { if (/\d/.test(ch)) f += +ch; else { b["abcdefgh"[f] + (8 - r)] = ch; f++; } } });
