@@ -198,6 +198,30 @@
 
   // ---------- exercises ----------
   let exFilter = "all", exIdx = 0, sel = null, solved = false, msg = "", reveal = false;
+  // Playing the line on the board after a solve or "show answer": which line, how many moves in, autoplay timer.
+  let anim = null;
+  const REDUCED = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  function stopAnim() { if (anim && anim.timer) { clearTimeout(anim.timer); anim.timer = null; } }
+  function clearAnim() { stopAnim(); anim = null; }
+  function lineSteps(e, which) {
+    const sans = which === "game" ? [e.played].concat(e.reply_line || []) : (e.best_line && e.best_line.length ? e.best_line : [e.best]);
+    return window.KFA_LINE ? window.KFA_LINE(e.fen, sans) : [{ fen: e.fen }];
+  }
+  function startAnim(e, which) {
+    stopAnim();
+    anim = { line: which, steps: lineSteps(e, which), ply: 0, timer: null, slide: false };
+    autoplay(700);
+  }
+  function autoplay(delay) {
+    stopAnim();
+    if (!anim || anim.ply >= anim.steps.length - 1) return;
+    anim.timer = setTimeout(() => {
+      if (!anim) return;
+      if (!$("#ex")) { anim.timer = null; return; }
+      anim.timer = null; anim.ply++; anim.slide = true; renderBoard();
+      autoplay(1100);
+    }, delay);
+  }
   const exList = () => R.exercises.filter(e => exFilter === "all" || e.cat === exFilter || (exFilter.startsWith("m:") && e.motif === exFilter.slice(2)));
   // Solid glyphs for both sides: white pieces get a white fill and a dark outline, so they stay clear on light squares.
   const GLYPH = { K: "♚", Q: "♛", R: "♜", B: "♝", N: "♞", P: "♟", k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
@@ -207,10 +231,12 @@
     return b;
   }
   function boardSvg(e) {
-    const pos = parseFen(e.fen), flip = e.color === "b";
+    const step = anim && anim.ply > 0 ? anim.steps[anim.ply] : null;
+    const pos = parseFen(step ? step.fen : e.fen), flip = e.color === "b";
     const hl = {};
     if (sel) hl[sel] = "sel";
-    if (reveal || solved) { hl[e.best_uci.slice(0, 2)] = "best"; hl[e.best_uci.slice(2, 4)] = "best"; }
+    if (step) { hl[step.from] = "last"; hl[step.to] = "last"; }
+    else if ((reveal || solved) && (!anim || anim.line === "best")) { hl[e.best_uci.slice(0, 2)] = "best"; hl[e.best_uci.slice(2, 4)] = "best"; }
     let s = `<svg viewBox="0 0 320 320" class="board" role="img" aria-label="${esc(t.yourMove(e.color))}">`;
     for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
       const file = flip ? 7 - f : f, rank = flip ? r + 1 : 8 - r;
@@ -221,7 +247,7 @@
       if (f === 0) s += `<text x="${x + 2}" y="${y + 10}" class="coord ${dark ? "on-dk" : "on-lt"}">${rank}</text>`;
       if (r === 7) s += `<text x="${x + 34}" y="${y + 38}" class="coord ${dark ? "on-dk" : "on-lt"}">${"abcdefgh"[file]}</text>`;
     }
-    if (reveal || solved) {
+    if ((reveal || solved) && !step && (!anim || anim.line === "best")) {
       const c = sq => { const fi = "abcdefgh".indexOf(sq[0]), ra = +sq[1]; const f = flip ? 7 - fi : fi, r = flip ? ra - 1 : 8 - ra; return [f * 40 + 20, r * 40 + 20]; };
       const [x1, y1] = c(e.best_uci.slice(0, 2)), [x2, y2] = c(e.best_uci.slice(2, 4));
       s += `<defs><marker id="ah" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1f8a4c"/></marker></defs><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#1f8a4c" stroke-width="7" stroke-opacity=".75" marker-end="url(#ah)" pointer-events="none"/>`;
@@ -295,6 +321,7 @@
     if (!list.length) return `<section class="card" id="ex"><h2>${esc(t.exercises)}</h2><div class="chips">${chips}</div></section>`;
     exIdx = Math.max(0, Math.min(exIdx, list.length - 1));
     const e = list[exIdx];
+    if ((reveal || solved) && !anim) anim = { line: "best", steps: lineSteps(e, "best"), ply: 0, timer: null, slide: false };
     const tags = e.tags.map(x => `<span class="tag">${esc(t.tags[x] || x)}</span>`).join("");
     const ans = (reveal || solved) ? `<div class="answer">
         <p><b>${esc(t.answer)}:</b> ${esc(e.best)} <span class="muted">(${esc(e.best_line.join(" "))})</span></p>
@@ -305,12 +332,50 @@
       <div class="chips">${chips}</div>
       <div class="ex-head"><b>${exIdx + 1} / ${list.length}</b> · ${esc(e.motif ? (t.motifs[e.motif] || e.motif) : t.cats[e.cat])} · ${esc(t.yourMove(e.color))}, ${e.move_no}. ${tags}</div>
       <div class="board-wrap">${boardSvg(e)}</div>
+      ${lineCtl(e)}
       <div class="msg ${solved ? "ok" : msg ? "bad" : ""}" aria-live="polite">${esc(solved ? t.correct : msg)}</div>
       <div class="ex-btns"><button data-ex="prev">← ${esc(t.prev)}</button><button data-ex="show" class="ghost">${esc(t.showAnswer)}</button><button data-ex="next" class="primary">${esc(t.next)} →</button></div>
       ${ans}</section>`;
   }
+  function moveLabel(e, i) {
+    // i = index of the move in the line (0 = first move from the puzzle position)
+    const blackFirst = e.color === "b", k = i + (blackFirst ? 1 : 0);
+    const no = e.move_no + Math.floor(k / 2), white = k % 2 === 0;
+    return `${no}.${white ? "" : ".."} ${anim.steps[i + 1].san}`;
+  }
+  function lineCtl(e) {
+    if (!(reveal || solved) || !anim) return `<div class="line-ctl" hidden></div>`;
+    const L = t.line || TT.en.line, n = anim.steps.length - 1;
+    const label = anim.ply > 0 ? moveLabel(e, anim.ply - 1) : L.start;
+    const chips = `<button class="chip ${anim.line === "best" ? "on" : ""}" data-line="best">${esc(L.best)}</button>` +
+      (e.played ? `<button class="chip ${anim.line === "game" ? "on" : ""}" data-line="game">${esc(L.game)}</button>` : "");
+    return `<div class="line-ctl"><div class="chips">${chips}</div>
+      <div class="line-nav"><button data-step="replay" aria-label="${esc(L.replay)}" title="${esc(L.replay)}">⟲&#xFE0E;</button><button data-step="back" aria-label="${esc(L.back)}" title="${esc(L.back)}" ${anim.ply === 0 ? "disabled" : ""}>◀&#xFE0E;</button><span class="line-mv"><b>${esc(label)}</b><span class="muted"> ${anim.ply}/${n}</span></span><button data-step="fwd" aria-label="${esc(L.fwd)}" title="${esc(L.fwd)}" ${anim.ply >= n ? "disabled" : ""}>▶&#xFE0E;</button></div></div>`;
+  }
+  function slidePiece() {
+    if (!anim || !anim.slide) return;
+    anim.slide = false;
+    const st = anim.steps[anim.ply]; if (!st || !st.from || REDUCED) return;
+    const flip = (exList()[exIdx] || {}).color === "b";
+    const xy = sq => { const fi = "abcdefgh".indexOf(sq[0]), ra = +sq[1]; return [(flip ? 7 - fi : fi) * 40, (flip ? ra - 1 : 8 - ra) * 40]; };
+    const go = (from, to) => {
+      const el = document.querySelector(`#ex .pc[data-sq="${to}"]`); if (!el) return;
+      const [x1, y1] = xy(from), [x2, y2] = xy(to);
+      el.style.transition = "none"; el.style.transform = `translate(${x1 - x2}px,${y1 - y2}px)`;
+      el.getBoundingClientRect();
+      requestAnimationFrame(() => { el.style.transition = "transform .45s ease"; el.style.transform = "translate(0px,0px)"; });
+    };
+    go(st.from, st.to);
+    if (st.rook) go(st.rook[0], st.rook[1]);
+  }
+  function renderBoard() {
+    const e = exList()[exIdx]; const ex = $("#ex"); if (!e || !ex) return;
+    const w = ex.querySelector(".board-wrap"); if (w) w.innerHTML = boardSvg(e);
+    const c = ex.querySelector(".line-ctl"); if (c) c.outerHTML = lineCtl(e);
+    slidePiece();
+  }
   function onSquare(sq) {
-    const e = exList()[exIdx]; if (!e || solved) return;
+    const e = exList()[exIdx]; if (!e || solved || anim) return;
     const pos = parseFen(e.fen);
     const mine = p => p && ((e.color === "w") === (p === p.toUpperCase()));
     if (!sel) { if (mine(pos[sq])) { sel = sq; msg = ""; } }
@@ -318,13 +383,13 @@
     else if (mine(pos[sq])) sel = sq;
     else {
       const mv = sel + sq;
-      if (e.best_uci.slice(0, 4) === mv) { solved = true; msg = ""; }
+      if (e.best_uci.slice(0, 4) === mv) { solved = true; msg = ""; sel = null; startAnim(e, "best"); renderEx(); return; }
       else msg = e.played_uci && e.played_uci.slice(0, 4) === mv ? t.sameAsGame : t.wrong;
       sel = null;
     }
     renderEx();
   }
-  function renderEx() { const old = $("#ex"); if (old) old.outerHTML = exercises(); }
+  function renderEx() { const old = $("#ex"); if (old) { old.outerHTML = exercises(); slidePiece(); } }
 
   // ---------- games ----------
   function games() {
@@ -395,9 +460,18 @@
   }
 
   document.addEventListener("click", ev => {
-    const el = ev.target.closest("[data-lang],[data-ex],[data-ex-cat],[data-goto-cat],[data-sq],[data-go],[data-site],[data-tc],[data-tck],[data-pane],[data-run]");
+    const el = ev.target.closest("[data-lang],[data-ex],[data-ex-cat],[data-goto-cat],[data-sq],[data-go],[data-site],[data-tc],[data-tck],[data-pane],[data-run],[data-line],[data-step]");
     if (!el) return;
-    if (el.dataset.tck) { tcKey = el.dataset.tck; R = RS[tcKey]; exFilter = "all"; exIdx = 0; sel = null; solved = false; msg = ""; reveal = false; render(); return; }
+    if (el.dataset.line || el.dataset.step) {
+      const e = exList()[exIdx]; if (!e || !anim) return;
+      if (el.dataset.line) { startAnim(e, el.dataset.line); renderBoard(); return; }
+      if (el.dataset.step === "replay") { startAnim(e, anim.line); renderBoard(); return; }
+      stopAnim();
+      if (el.dataset.step === "back" && anim.ply > 0) anim.ply--;
+      else if (el.dataset.step === "fwd" && anim.ply < anim.steps.length - 1) { anim.ply++; anim.slide = true; }
+      renderBoard(); return;
+    }
+    if (el.dataset.tck) { clearAnim(); tcKey = el.dataset.tck; R = RS[tcKey]; exFilter = "all"; exIdx = 0; sel = null; solved = false; msg = ""; reveal = false; render(); return; }
     if (el.dataset.pane) { goPane(el.dataset.pane); return; }
     if (el.dataset.run === "cancel") { if (runCtl) runCtl.abort(); return; }
     if (el.dataset.go === "report") { stMsg = ""; loadDemo(() => { if (DEMO) openReports(DEMO, false); }); return; }
@@ -407,14 +481,14 @@
     if (el.dataset.tc) { const n = $("#nick"); if (n) stNick = n.value; stTypes[el.dataset.tc] = !stTypes[el.dataset.tc]; render(); return; }
     if (el.dataset.lang) { const n = $("#nick"); if (n) stNick = n.value; lang = el.dataset.lang; try { localStorage.setItem("kfa-lang", lang); } catch (e) {} render(); return; }
     if (el.dataset.sq) { onSquare(el.dataset.sq); return; }
-    const resetEx = () => { sel = null; solved = false; msg = ""; reveal = false; };
+    const resetEx = () => { sel = null; solved = false; msg = ""; reveal = false; clearAnim(); };
     if (el.dataset.exCat) { exFilter = el.dataset.exCat; exIdx = 0; resetEx(); renderEx(); return; }
     if (el.dataset.gotoCat) { exFilter = el.dataset.gotoCat; exIdx = 0; resetEx(); goPane("puzzles"); return; }
     if (el.dataset.ex === "next") { exIdx = (exIdx + 1) % exList().length; resetEx(); renderEx(); }
     if (el.dataset.ex === "prev") { exIdx = (exIdx - 1 + exList().length) % exList().length; resetEx(); renderEx(); }
-    if (el.dataset.ex === "show") { reveal = true; renderEx(); }
+    if (el.dataset.ex === "show") { const e = exList()[exIdx]; reveal = true; sel = null; if (e) startAnim(e, "best"); renderEx(); }
   });
-  function openReports(rs, live) { useReports(rs, live); exFilter = "all"; exIdx = 0; sel = null; solved = false; msg = ""; reveal = false; go("report"); }
+  function openReports(rs, live) { clearAnim(); useReports(rs, live); exFilter = "all"; exIdx = 0; sel = null; solved = false; msg = ""; reveal = false; go("report"); }
   document.addEventListener("submit", ev => { if (ev.target.id === "stf") { ev.preventDefault(); submitStart(); } });
   render();
 })();

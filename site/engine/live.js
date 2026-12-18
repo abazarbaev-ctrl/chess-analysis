@@ -4,6 +4,7 @@ import { fetchChesscom, fetchLichess, FetchError } from "./fetch.js";
 import { Engine, analyseAll } from "./analyse.js";
 import { build } from "./report.js";
 import { explain } from "./explain.js";
+import { Chess } from "../vendor/chess.js";
 
 const SF_URL = new URL("../vendor/stockfish-19-lite-single.js", import.meta.url);
 const VERSION = 1; // bump when the analysis rules change, so old cached evaluations are ignored
@@ -104,4 +105,17 @@ export async function run({ site, username, count, types, signal, onStage, onPro
 
 window.KFA_LIVE = { run, budget, loadLast, FetchError };
 window.KFA_EXPLAIN = explain;
+// Positions along a line of SAN moves, for playing it on the puzzle board.
+window.KFA_LINE = (fen, sans) => {
+  const out = [{ fen, from: null, to: null, san: null }];
+  try {
+    const c = new Chess(fen);
+    for (const san of sans) {
+      const m = c.move(san);
+      const rook = m.isKingsideCastle() ? [m.color === "w" ? "h1" : "h8", m.color === "w" ? "f1" : "f8"] : m.isQueensideCastle() ? [m.color === "w" ? "a1" : "a8", m.color === "w" ? "d1" : "d8"] : null;
+      out.push({ fen: c.fen(), from: m.from, to: m.to, san: m.san, rook });
+    }
+  } catch (e) {}
+  return out;
+};
 window.dispatchEvent(new Event("kfa-live-ready"));

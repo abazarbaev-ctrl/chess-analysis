@@ -131,4 +131,8 @@
       positional: f => f.by ? `No material is lost at once, but after ${f.by} the opponent's position becomes clearly better.` : "No material is lost at once, but your position gets clearly worse.",
     },
   };
+  // Controls for playing the line on the board.
+  T.ru.line = { best: "Лучший вариант", game: "Ход из партии", replay: "Повторить", back: "Ход назад", fwd: "Ход вперёд", start: "Исходная позиция" };
+  T.ky.line = { best: "Эң жакшы вариант", game: "Оюндагы жүрүш", replay: "Кайталоо", back: "Бир жүрүш артка", fwd: "Бир жүрүш алга", start: "Баштапкы позиция" };
+  T.en.line = { best: "Best line", game: "Game line", replay: "Replay", back: "Step back", fwd: "Step forward", start: "Start position" };
 })(window.KFA_T);

@@ -158,3 +158,11 @@ select.inp{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 5
 .why.good{border-left-color:var(--ok)}.why.bad{border-left-color:var(--red)}
 .why h4{margin:0 0 4px;font-size:13px;font-weight:600}
 .why p{margin:0;line-height:1.45}
+.sqr.last{fill:#f2d37a}.sqr.dk.last{fill:#d9b24c}
+.line-ctl{max-width:440px;margin:var(--s2) auto 0}
+.line-ctl .chips{padding:0 0 var(--s2)}
+.line-nav{display:grid;grid-template-columns:44px 44px 1fr 44px;gap:var(--s2);align-items:center}
+.line-nav button{height:40px;border-radius:var(--r-ctl);border:1px solid var(--line);background:var(--soft);color:var(--ink);font-size:18px;display:flex;align-items:center;justify-content:center;padding:0}
+.line-nav button:disabled{opacity:.35}
+.line-mv{text-align:center;font-size:var(--f-md);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.board .pc{will-change:transform}
