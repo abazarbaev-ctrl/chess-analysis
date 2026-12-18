@@ -154,3 +154,7 @@ select.inp{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 5
 .lastrun{display:flex;align-items:center;justify-content:space-between;gap:var(--s3)}
 .lastrun p{margin:0;font-size:var(--f-sm)}
 .lastrun button.big{flex:none;width:auto;margin-top:0}
+.why{margin:12px 0 0;padding:8px 12px;background:var(--card);border-radius:12px;border-left:4px solid var(--line)}
+.why.good{border-left-color:var(--ok)}.why.bad{border-left-color:var(--red)}
+.why h4{margin:0 0 4px;font-size:13px;font-weight:600}
+.why p{margin:0;line-height:1.45}

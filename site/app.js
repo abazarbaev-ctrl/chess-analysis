@@ -268,6 +268,24 @@
     return `<section class="card"><h2>${esc(t.tactics)}</h2><p class="muted">${esc(t.tacticsSub)}</p><ol class="plan">${rows}</ol></section>`;
   }
 
+  // Why the best move is better and why the game move was a mistake: facts from
+  // engine/explain.js, sentences from why-i18n.js. Empty if either has not loaded.
+  const WHY = new Map();
+  function whyHtml(e) {
+    const W = t.why;
+    if (!window.KFA_EXPLAIN || !W) return "";
+    const key = e.fen + "|" + e.played_uci;
+    let x = WHY.get(key);
+    if (x === undefined) {
+      try { x = e.why || window.KFA_EXPLAIN(e); } catch (_) { x = null; }
+      WHY.set(key, x);
+    }
+    if (!x) return "";
+    const say = (map, list) => list.map(f => { try { return map[f.k] ? map[f.k](f) + (f.chk ? " " + W.check : "") : ""; } catch (_) { return ""; } }).filter(Boolean).join(" ");
+    const g = say(W.g, x.good || []), b = say(W.b, x.bad || []);
+    return (g ? `<div class="why good"><h4>${esc(W.good(e.best))}</h4><p>${esc(g)}</p></div>` : "")
+      + (b ? `<div class="why bad"><h4>${esc(W.bad(e.played))}</h4><p>${esc(b)}</p></div>` : "");
+  }
   function exercises() {
     const list = exList();
     const cats = CAT_ORDER.filter(k => R.exercises.some(e => e.cat === k));
@@ -281,6 +299,7 @@
     const ans = (reveal || solved) ? `<div class="answer">
         <p><b>${esc(t.answer)}:</b> ${esc(e.best)} <span class="muted">(${esc(e.best_line.join(" "))})</span></p>
         <p><b>${esc(t.inGame)}:</b> ${esc(e.played)}${e.reply_line.length ? ` · ${esc(t.whyBad)}: ${esc(e.reply_line.join(" "))}` : ""}</p>
+        ${whyHtml(e)}
         <p class="muted small">${esc(t.lossLine(e.wp_before, e.wp_after))}${e.url ? ` · <a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(t.openGame)}</a>` : ""}</p></div>` : "";
     return `<section class="card" id="ex"><h2>${esc(t.exercises)}</h2><p class="muted">${esc(t.exercisesSub)}</p>
       <div class="chips">${chips}</div>

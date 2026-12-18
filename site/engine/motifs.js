@@ -3,12 +3,12 @@
 // moves 1, 3 and 5 of the line) and name the first pattern we recognise.
 import { opp, rankOf, fileOf } from "./board.js";
 
-const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
-const SLIDERS = { b: [9, 7, -7, -9], r: [8, -8, 1, -1], q: [9, 7, -7, -9, 8, -8, 1, -1] };
+export const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
+export const SLIDERS = { b: [9, 7, -7, -9], r: [8, -8, 1, -1], q: [9, 7, -7, -9, 8, -8, 1, -1] };
 const DF = { 9: 1, 7: -1, "-7": 1, "-9": -1, 8: 0, "-8": 0, 1: 1, "-1": -1 };
 const DR = { 9: 1, 7: 1, "-7": -1, "-9": -1, 8: 1, "-8": -1, 1: 0, "-1": 0 };
 
-function ray(board, sq, d) {
+export function ray(board, sq, d) {
   const out = [];
   let f = fileOf(sq) + DF[d], r = rankOf(sq) + DR[d];
   while (f >= 0 && f < 8 && r >= 0 && r < 8) {
@@ -19,7 +19,7 @@ function ray(board, sq, d) {
   return out;
 }
 
-function targetWorth(board, sq, attackerVal, victim) {
+export function targetWorth(board, sq, attackerVal, victim) {
   const p = board.pieceAt(sq);
   if (!p || p.c !== victim) return false;
   if (p.t === "k") return true;

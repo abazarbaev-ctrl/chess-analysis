@@ -3,6 +3,7 @@
 import { fetchChesscom, fetchLichess, FetchError } from "./fetch.js";
 import { Engine, analyseAll } from "./analyse.js";
 import { build } from "./report.js";
+import { explain } from "./explain.js";
 
 const SF_URL = new URL("../vendor/stockfish-19-lite-single.js", import.meta.url);
 const VERSION = 1; // bump when the analysis rules change, so old cached evaluations are ignored
@@ -102,4 +103,5 @@ export async function run({ site, username, count, types, signal, onStage, onPro
 }
 
 window.KFA_LIVE = { run, budget, loadLast, FetchError };
+window.KFA_EXPLAIN = explain;
 window.dispatchEvent(new Event("kfa-live-ready"));
