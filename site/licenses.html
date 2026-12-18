@@ -11,6 +11,37 @@
 <header class="top"><div class="brand"><div class="logo" aria-hidden="true">♞&#xFE0E;</div><div><h1>Лицензии и исходный код</h1><p class="sub">Licences and source code</p></div></div></header>
 
 <section class="card">
+<h2>Исходный код сайта / Site source code</h2>
+<p>Весь код этого сайта открыт и распространяется по лицензии GNU Affero General Public License версии 3, потому что сайт использует модель Maia 3 под этой лицензией.</p>
+<p>All code of this site is open and licensed under the GNU Affero General Public License, version 3, because the site uses the Maia 3 model under that licence.</p>
+<ul>
+<li><a href="https://github.com/abazarbaev-ctrl/chess-analysis">github.com/abazarbaev-ctrl/chess-analysis</a></li>
+<li>Текст лицензии / Licence text: <a href="licenses/AGPL-3.0.txt">AGPL-3.0</a></li>
+</ul>
+</section>
+
+<section class="card">
+<h2>Maia 3</h2>
+<p>Кнопки рейтинга на доске задач используют модель Maia 3 (версия 5m) лаборатории CSSLab Университета Торонто. Она предсказывает, какой ход сделают люди с заданным рейтингом. Модель и её код распространяются по лицензии GNU Affero General Public License версии 3. Мы используем веса без изменений, в формате ONNX из пакета maia3-js 0.2.0 (лицензия MIT).</p>
+<p>The rating buttons on the puzzle board use the Maia 3 model (5m version) by CSSLab, University of Toronto, which predicts the move people at a given rating play. The model and its code are licensed under the GNU Affero General Public License, version 3. We use the weights unmodified, in the ONNX format from the maia3-js 0.2.0 package (MIT licence).</p>
+<ul>
+<li>Исходный код и модель / Source and model: <a href="https://github.com/CSSLab/maia3">github.com/CSSLab/maia3</a>, <a href="https://huggingface.co/UofTCSSLab/Maia3-5M">huggingface.co/UofTCSSLab/Maia3-5M</a></li>
+<li>Экспорт в ONNX / ONNX export: <a href="https://www.npmjs.com/package/maia3-js">maia3-js</a>, <a href="licenses/maia3-js-LICENSE.txt">MIT</a></li>
+<li>Файл модели на этом сайте / Model file on this site: <a href="vendor/maia3/maia3_5m.onnx">maia3_5m.onnx</a></li>
+<li>Текст лицензии / Licence text: <a href="licenses/AGPL-3.0.txt">AGPL-3.0</a></li>
+</ul>
+</section>
+
+<section class="card">
+<h2>ONNX Runtime Web</h2>
+<p>Модель Maia запускается в браузере библиотекой ONNX Runtime Web 1.20.1 (лицензия MIT). Maia runs in the browser with ONNX Runtime Web 1.20.1 (MIT licence).</p>
+<ul>
+<li><a href="https://github.com/microsoft/onnxruntime">github.com/microsoft/onnxruntime</a></li>
+<li><a href="licenses/onnxruntime-LICENSE.txt">Текст лицензии / Licence text</a></li>
+</ul>
+</section>
+
+<section class="card">
 <h2>Stockfish</h2>
 <p>Разбор партий делает шахматный движок Stockfish 19, собранный для браузера (WebAssembly) проектом stockfish.js, версия 19.0.2, сборка «lite single». Движок распространяется по лицензии GNU General Public License версии 3. Мы используем его без изменений.</p>
 <p>The analysis uses the Stockfish 19 chess engine, built for the browser by the stockfish.js project, version 19.0.2, "lite single" build, unmodified. It is licensed under the GNU General Public License, version 3.</p>

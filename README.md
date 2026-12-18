@@ -11,6 +11,10 @@ No server code: `site/` is a static site.
 - `site/app.js`, `i18n.js`, `i18n-live.js`, `style.css`: the interface
 - `site/demo-data.js`: a sample report, loaded only when someone opens the sample
 
-Third-party code: Stockfish (GPL-3.0, via stockfish.js 19.0.2) and chess.js 1.4.0 (BSD-2-Clause). See `site/licenses.html`.
+- `site/engine/maia.js`: the rating buttons on the puzzle board; the Maia 3 model (5m) predicts the move people at a given rating play, run with ONNX Runtime Web
+
+Third-party code: Stockfish (GPL-3.0, via stockfish.js 19.0.2), chess.js 1.4.0 (BSD-2-Clause), Maia 3 by CSSLab (AGPL-3.0; ONNX export from maia3-js 0.2.0, MIT) and ONNX Runtime Web 1.20.1 (MIT). See `site/licenses.html`.
+
+Licence: the site's own code is licensed under the GNU Affero General Public License, version 3 (see `LICENSE`), because it uses the Maia 3 model under that licence.
 
 Run locally: `cd site && python3 -m http.server 8000`, then open http://localhost:8000.

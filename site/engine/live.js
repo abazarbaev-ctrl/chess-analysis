@@ -5,6 +5,8 @@ import { Engine, analyseAll } from "./analyse.js";
 import { build } from "./report.js";
 import { explain } from "./explain.js";
 import { Chess } from "../vendor/chess.js";
+import { winPct } from "./report.js";
+import "./maia.js";
 
 const SF_URL = new URL("../vendor/stockfish-19-lite-single.js", import.meta.url);
 const VERSION = 1; // bump when the analysis rules change, so old cached evaluations are ignored
@@ -117,5 +119,22 @@ window.KFA_LINE = (fen, sans) => {
     }
   } catch (e) {}
   return out;
+};
+
+// One engine kept for single questions from the puzzle board, such as how good the move
+// players at some rating make is. Returns the win chance (0..100) for the side to move
+// in `fen` before the move, after `uci`, and the reply line in SAN.
+let solo = null;
+window.KFA_EVAL_MOVE = async (fen, uci) => {
+  if (!solo) solo = startEngine().catch(e => { solo = null; throw e; });
+  const eng = await solo;
+  const c = new Chess(fen);
+  const m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+  if (c.isCheckmate()) return { wp: 100, reply: [], san: m.san };
+  if (c.isStalemate() || c.isInsufficientMaterial() || c.isThreefoldRepetition()) return { wp: 50, reply: [], san: m.san };
+  const [cp, pv] = (await eng.eval(c.fen(), budget().nodes2, 1))[0];
+  const reply = [];
+  for (const u of pv.slice(0, 4)) { try { reply.push(c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).san); } catch (e) { break; } }
+  return { wp: winPct(-cp), reply, san: m.san };
 };
 window.dispatchEvent(new Event("kfa-live-ready"));

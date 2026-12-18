@@ -150,4 +150,52 @@
   T.ru.line = { best: "Лучший вариант", game: "Ход из партии", replay: "Повторить", back: "Ход назад", fwd: "Ход вперёд", start: "Исходная позиция" };
   T.ky.line = { best: "Эң жакшы вариант", game: "Оюндагы жүрүш", replay: "Кайталоо", back: "Бир жүрүш артка", fwd: "Бир жүрүш алга", start: "Баштапкы позиция" };
   T.en.line = { best: "Best line", game: "Game line", replay: "Replay", back: "Step back", fwd: "Step forward", start: "Start position" };
+
+  // Rating buttons on the puzzle board: the move players at that rating play most often (Maia 3).
+  const pc = x => x < 0.01 ? "<1" : String(Math.round(100 * x));
+  T.ru.lvl = {
+    head: "Как сыграли бы игроки другого рейтинга",
+    note: "Рейтинг по шкале Lichess. Модель Maia показывает самый частый ход людей этого уровня.",
+    loading: p => `Загружаю модель Maia (около 33 МБ, один раз): ${p}%`,
+    thinking: "Stockfish оценивает этот ход…",
+    error: "Не удалось загрузить модель. Проверьте интернет и нажмите ещё раз.",
+    top: (elo, p) => `самый частый ход у игроков около ${elo}: ${pc(p)}%`,
+    isBest: "Это лучший ход по Stockfish.",
+    isGame: "Это ваш ход из партии: на этом уровне его делают чаще всего.",
+    ok: wp => `Тоже хороший ход: ваши шансы на победу почти не меняются, ${wp}% по оценке Stockfish.`,
+    worse: (a, b) => `Слабее хода Stockfish: ваши шансы на победу ${a}% после лучшего хода и ${b}% после этого.`,
+    shares: (b, pb, g, pg) => g ? `На этом уровне лучший ход ${b} находят ${pc(pb)}% игроков, ваш ход ${g} делают ${pc(pg)}%.` : `На этом уровне лучший ход ${b} находят ${pc(pb)}% игроков.`,
+    legend: "Синяя стрелка: ход игроков этого уровня. Зелёная: лучший ход.",
+    whyHead: "почему этот ход слабее",
+  };
+  T.ky.lvl = {
+    head: "Башка рейтингдеги оюнчулар кандай жүрмөк",
+    note: "Рейтинг Lichess шкаласы боюнча. Maia модели ушул деңгээлдеги адамдардын эң көп жасаган жүрүшүн көрсөтөт.",
+    loading: p => `Maia модели жүктөлүүдө (болжол менен 33 МБ, бир жолу): ${p}%`,
+    thinking: "Stockfish бул жүрүштү баалап жатат…",
+    error: "Моделди жүктөй алган жокмун. Интернетти текшерип, кайра басыңыз.",
+    top: (elo, p) => `${elo} чамасындагы оюнчулардын эң көп жүрүшү: ${pc(p)}%`,
+    isBest: "Бул Stockfish боюнча эң жакшы жүрүш.",
+    isGame: "Бул сиздин оюндагы жүрүшүңүз: бул деңгээлде эң көп ушундай жүрүшөт.",
+    ok: wp => `Бул да жакшы жүрүш: жеңишке мүмкүнчүлүгүңүз дээрлик өзгөрбөйт, Stockfish баалоосу боюнча ${wp}%.`,
+    worse: (a, b) => `Stockfish жүрүшүнөн алсызыраак: жеңишке мүмкүнчүлүгүңүз эң жакшы жүрүштөн кийин ${a}%, бул жүрүштөн кийин ${b}%.`,
+    shares: (b, pb, g, pg) => g ? `Бул деңгээлде эң жакшы ${b} жүрүшүн оюнчулардын ${pc(pb)}% табат, сиздин ${g} жүрүшүңүздү ${pc(pg)}% жасайт.` : `Бул деңгээлде эң жакшы ${b} жүрүшүн оюнчулардын ${pc(pb)}% табат.`,
+    legend: "Көк жебе: ушул деңгээлдеги оюнчулардын жүрүшү. Жашыл: эң жакшы жүрүш.",
+    whyHead: "бул жүрүш эмне үчүн алсызыраак",
+  };
+  T.en.lvl = {
+    head: "How players at other ratings would play",
+    note: "Ratings on the Lichess scale. The Maia model shows the move people at that level play most often.",
+    loading: p => `Loading the Maia model (about 33 MB, once): ${p}%`,
+    thinking: "Stockfish is checking this move…",
+    error: "Could not load the model. Check the connection and press again.",
+    top: (elo, p) => `most common move for players around ${elo}: ${pc(p)}%`,
+    isBest: "This is Stockfish's best move.",
+    isGame: "This is your move from the game: at this level it is the most common choice.",
+    ok: wp => `Also a good move: your chance to win stays about the same, ${wp}% by Stockfish's estimate.`,
+    worse: (a, b) => `Weaker than Stockfish's move: your chance to win is ${a}% after the best move and ${b}% after this one.`,
+    shares: (b, pb, g, pg) => g ? `At this level ${pc(pb)}% of players find the best move ${b}, and ${pc(pg)}% play your move ${g}.` : `At this level ${pc(pb)}% of players find the best move ${b}.`,
+    legend: "Blue arrow: the move players at this level make. Green: the best move.",
+    whyHead: "why this move is weaker",
+  };
 })(window.KFA_T);

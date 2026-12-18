@@ -255,6 +255,12 @@
       const [x1, y1] = c(e.best_uci.slice(0, 2)), [x2, y2] = c(e.best_uci.slice(2, 4));
       s += `<defs><marker id="ah" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1f8a4c"/></marker></defs><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#1f8a4c" stroke-width="7" stroke-opacity=".75" marker-end="url(#ah)" pointer-events="none"/>`;
     }
+    const lt = !step ? lvlTop(e) : null;
+    if (lt && (reveal || solved)) {
+      const c = sq => { const fi = "abcdefgh".indexOf(sq[0]), ra = +sq[1]; const f = flip ? 7 - fi : fi, r = flip ? ra - 1 : 8 - ra; return [f * 40 + 20, r * 40 + 20]; };
+      const [x1, y1] = c(lt.uci.slice(0, 2)), [x2, y2] = c(lt.uci.slice(2, 4));
+      s += `<defs><marker id="ahl" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2563c9"/></marker></defs><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#2563c9" stroke-width="${lt.uci === e.best_uci ? 4 : 6}" stroke-opacity=".85" marker-end="url(#ahl)" pointer-events="none"/>`;
+    }
     return s + "</svg>";
   }
   // ---------- strengths ----------
@@ -300,21 +306,97 @@
   // Why the best move is better and why the game move was a mistake: facts from
   // engine/explain.js, sentences from why-i18n.js. Empty if either has not loaded.
   const WHY = new Map();
-  function whyHtml(e) {
-    const W = t.why;
-    if (!window.KFA_EXPLAIN || !W) return "";
-    const key = e.fen + "|" + e.played_uci;
+  function whyFacts(e) {
+    if (!window.KFA_EXPLAIN) return null;
+    const key = e.fen + "|" + e.played_uci + "|" + (e.reply_line || []).join(" ");
     let x = WHY.get(key);
     if (x === undefined) {
       try { x = window.KFA_EXPLAIN(e); } catch (_) { x = null; }
       WHY.set(key, x);
     }
+    return x;
+  }
+  const say = (map, list) => list.map(f => { try { return map[f.k] ? map[f.k](f) + (f.chk ? " " + t.why.check : "") : ""; } catch (_) { return ""; } }).filter(Boolean);
+  function whyHtml(e) {
+    const W = t.why;
+    if (!W) return "";
+    const x = whyFacts(e);
     if (!x) return "";
-    const say = (map, list) => list.map(f => { try { return map[f.k] ? map[f.k](f) + (f.chk ? " " + W.check : "") : ""; } catch (_) { return ""; } }).filter(Boolean);
     const g = say(W.g, x.good || []), b = say(W.b, x.bad || []);
     const block = (cls, mv, head, items) => items.length ? `<div class="why"><div class="why-hd"><span class="mv ${cls}">${esc(mv)}</span><span class="why-lbl">${esc(head)}</span></div><ol>${items.map(s => `<li>${esc(s)}</li>`).join("")}</ol></div>` : "";
     const out = block("mv-good", e.best, W.goodHead, g) + block("mv-bad", e.played, W.badHead, b);
     return out ? `<div class="whys">${out}</div>` : "";
+  }
+  // ---------- rating buttons: the move players at that rating play most often (Maia 3) ----------
+  const LVLS = [500, 1100, 1500, 1900];
+  let lvl = null;
+  const MAIA = new Map(); // fen -> { st: "load" | "ok" | "err", prog, res }
+  const MEV = new Map();  // fen|uci -> { wp, reply } | "busy" | "err"
+  function maiaFor(e) {
+    let m = MAIA.get(e.fen);
+    if (m) return m;
+    m = { st: "load", prog: 0, res: null }; MAIA.set(e.fen, m);
+    if (!window.KFA_MAIA) { m.st = "err"; return m; }
+    let last = 0;
+    window.KFA_MAIA.load(p => { m.prog = p; const now = Date.now(); if (now - last > 250) { last = now; updateLvl(); } })
+      .then(() => window.KFA_MAIA.predict(e.fen, LVLS))
+      .then(res => { m.st = "ok"; m.res = res; }, () => { m.st = "err"; })
+      .then(() => { renderBoard(); updateLvl(); });
+    return m;
+  }
+  function evalFor(e, uci) {
+    const k = e.fen + "|" + uci; let v = MEV.get(k);
+    if (v) return v;
+    MEV.set(k, "busy");
+    if (!window.KFA_EVAL_MOVE) { MEV.set(k, "err"); return "err"; }
+    window.KFA_EVAL_MOVE(e.fen, uci).then(r => MEV.set(k, r), () => MEV.set(k, "err")).then(updateLvl);
+    return "busy";
+  }
+  function lvlTop(e) {
+    if (!lvl) return null;
+    const m = MAIA.get(e.fen);
+    return m && m.st === "ok" ? m.res[LVLS.indexOf(lvl)][0] : null;
+  }
+  function lvlHtml(e) {
+    if (!(reveal || solved)) return "";
+    const L = t.lvl || TT.en.lvl;
+    const chips = LVLS.map(x => `<button class="chip ${lvl === x ? "on" : ""}" data-lvl="${x}">${x}</button>`).join("");
+    let out = "";
+    if (lvl) {
+      const m = maiaFor(e);
+      if (m.st === "load") out = `<p class="muted small">${esc(L.loading(Math.round(100 * m.prog)))}</p>`;
+      else if (m.st === "err") out = `<p class="small">${esc(L.error)}</p>`;
+      else {
+        const r = m.res[LVLS.indexOf(lvl)], top = r[0];
+        const p = u => { const x = r.find(y => y.uci === u); return x ? x.p : 0; };
+        let verdict = "", reasons = [];
+        if (top.uci === e.best_uci) verdict = L.isBest;
+        else if (top.uci === e.played_uci) { verdict = L.isGame; const x = whyFacts(e); reasons = x ? say(t.why.b, x.bad || []) : []; }
+        else {
+          const v = evalFor(e, top.uci);
+          if (v === "busy") verdict = L.thinking;
+          else if (v !== "err") {
+            const a = Math.round(e.wp_before), b = Math.round(v.wp);
+            if (e.wp_before - v.wp < 5) verdict = L.ok(b);
+            else {
+              verdict = L.worse(a, b);
+              const x = whyFacts({ fen: e.fen, played_uci: top.uci, reply_line: v.reply, best_line: e.best_line, wp_before: e.wp_before, wp_after: v.wp, tags: [], cat: "" });
+              reasons = x ? say(t.why.b, (x.bad || []).filter(f => f.k !== "missed_chance")) : [];
+            }
+          }
+        }
+        out = `<div class="why lvl-card"><div class="why-hd"><span class="mv mv-lvl">${esc(top.san)}</span><span class="why-lbl">${esc(L.top(lvl, top.p))}</span></div>
+          ${verdict ? `<p class="lvl-v">${esc(verdict)}</p>` : ""}
+          ${reasons.length ? `<ol>${reasons.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
+          <p class="small">${esc(L.shares(e.best, p(e.best_uci), e.played, e.played_uci ? p(e.played_uci) : 0))}</p>
+          <p class="muted small">${esc(L.legend)}</p></div>`;
+      }
+    }
+    return `<div class="lvl"><p class="lvl-hd"><b>${esc(L.head)}</b></p><div class="chips">${chips}</div>${out}<p class="muted small">${esc(L.note)}</p></div>`;
+  }
+  function updateLvl() {
+    const e = exList()[exIdx], old = document.querySelector("#ex .lvl");
+    if (e && old) old.outerHTML = lvlHtml(e);
   }
   function exercises() {
     const list = exList();
@@ -337,6 +419,7 @@
       <div class="ex-head"><b>${exIdx + 1} / ${list.length}</b> · ${esc(e.motif ? (t.motifs[e.motif] || e.motif) : t.cats[e.cat])} · ${esc(t.yourMove(e.color))}, ${e.move_no}. ${tags}</div>
       <div class="board-wrap">${boardSvg(e)}</div>
       ${lineCtl(e)}
+      ${lvlHtml(e)}
       <div class="msg ${solved ? "ok" : msg ? "bad" : ""}" aria-live="polite">${esc(solved ? t.correct : msg)}</div>
       <div class="ex-btns"><button data-ex="prev">← ${esc(t.prev)}</button><button data-ex="show" class="ghost">${esc(t.showAnswer)}</button><button data-ex="next" class="primary">${esc(t.next)} →</button></div>
       ${ans}</section>`;
@@ -464,8 +547,14 @@
   }
 
   document.addEventListener("click", ev => {
-    const el = ev.target.closest("[data-lang],[data-ex],[data-ex-cat],[data-goto-cat],[data-sq],[data-go],[data-site],[data-tc],[data-tck],[data-pane],[data-run],[data-line],[data-step]");
+    const el = ev.target.closest("[data-lang],[data-ex],[data-ex-cat],[data-goto-cat],[data-sq],[data-go],[data-site],[data-tc],[data-tck],[data-pane],[data-run],[data-line],[data-step],[data-lvl]");
     if (!el) return;
+    if (el.dataset.lvl) {
+      const x = +el.dataset.lvl; lvl = lvl === x ? null : x;
+      const e = exList()[exIdx], m = e && MAIA.get(e.fen); if (m && m.st === "err") MAIA.delete(e.fen); // a new press tries again
+      if (anim) { stopAnim(); anim.ply = 0; }
+      renderEx(); return;
+    }
     if (el.dataset.line || el.dataset.step) {
       const e = exList()[exIdx]; if (!e || !anim) return;
       if (el.dataset.line) { startAnim(e, el.dataset.line); renderBoard(); return; }

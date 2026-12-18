@@ -172,3 +172,13 @@ select.inp{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 5
 .line-nav button:disabled{opacity:.35}
 .line-mv{text-align:center;font-size:var(--f-md);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .board .pc{will-change:transform}
+
+/* rating buttons on the puzzle board (Maia) */
+.lvl { margin: 10px 0 4px; }
+.lvl .lvl-hd { margin: 0 0 6px; }
+.lvl .chips { margin-bottom: 6px; }
+.lvl .chip { min-width: 58px; font-variant-numeric: tabular-nums; }
+.lvl-card { margin: 8px 0; }
+.lvl-card .lvl-v { margin: 6px 0; }
+.lvl-card p { margin: 6px 0; }
+.mv-lvl { background: #2563c9; color: #fff; }
